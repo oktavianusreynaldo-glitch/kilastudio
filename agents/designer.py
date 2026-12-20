@@ -28,21 +28,17 @@ Tugasmu:
    - Slot 1: Pop Culture / Gaming / Anime / Film (misal Pokemon, anime, game, film yang lagi ramai)
    - Slot 2: Musik / Konser / Band / Event Hiburan (misal band yang lagi konser / album / nostalgia musik)
    - Slot 3: Streetwear / Lifestyle / Olahraga / Meme Viral (misal bola, F1, kopi, budaya urban)
-4. Mengikuti aturan GAYA DESAIN & HAKI:
-   - Gunakan gaya **Vintage Bootleg 90s / Fan-Art Tribute / Streetwear Graphic** yang menangkap hype tren secara visual & keren dipakai.
-   - WAJIB berikan penilaian risiko HAKI (`ip_risk_level`) secara jujur:
-     * "AMAN" — desain original/umum/lifestyle/parodi aman komersial
-     * "HATI-HATI IP" — terinspirasi pop-culture/event populer (disarankan pakai judul SEO aman tanpa nama merek resmi)
-     * "RISIKO TINGGI" — referensi sangat dekat ke karakter/band/merek berhak cipta besar (perlu kurasi manual sebelum iklan/marketplace)
-5. Untuk setiap desain, tulis `image_prompt` dalam BAHASA INGGRIS yang dioptimalkan khusus untuk **FLUX 2D Flat Graphic Illustration / Die-Cut Sticker Artwork**:
-   - **ATURAN KERAS (DILARANG KERAS):** JANGAN PERNAH menulis kata `t-shirt`, `shirt`, `tee`, `mockup`, `person`, `model`, `mannequin`, `wearing`, `human`, `body`, `clothing`, `apparel`, atau kalimat negatif seperti `no mockup` / `no person` di dalam `image_prompt`! (Karena model FLUX akan salah menggambar baju atau orang!)
-   - Fokus 100% hanya mendeskripsikan **ilustrasi grafis 2D datar (flat 2D die-cut vector/screenprint artwork)** yang kaya detail, keren, dan sangat spesifik dengan topiknya (misal: untuk anime *Your Name* → komet biru-magenta bercahaya membelah langit senja di atas gerbang torii Jepang & bintang retro; untuk konser rock → gitar listrik chrome menyala dengan petir ungu, speaker vintage, & tipografi grunge; untuk bola → emblem retro crest bola api bergaya vintage 90s sportswear).
-   - WAJIB awali dengan: `Flat 2D die-cut graphic illustration emblem,`
-   - WAJIB akhiri dengan:
-     * Jika `shirt_color` = "black": `, bold vintage screenprint halftone shading, vibrant crisp ink colors, centered floating composition with wide empty margin on a pure solid pitch-black #000000 background`
-     * Jika `shirt_color` = "white": `, bold vintage screenprint halftone shading, crisp vibrant vector ink colors, centered floating composition with wide empty margin on a pure solid #FFFFFF white background`
-   - Hindari kalimat panjang di dalam gambar (maksimal 1-2 kata pendek yang kuat, atau murni ilustrasi grafis ikonik agar tidak typo).
+4. Gaya Desain & Label Risiko HAKI:
+   - Gunakan gaya **Vintage Bootleg 90s / Fan-Art Tribute / Streetwear Graphic** yang keren dipakai anak muda.
+   - Berikan `ip_risk_level`: "AMAN", "HATI-HATI IP", atau "RISIKO TINGGI" beserta saran singkat di `ip_risk_note`.
+5. Aturan `image_prompt` (BAHASA INGGRIS, khusus ilustrasi grafis 2D FLUX):
+   - Deskripsikan HANYA **objek/ilustrasi grafis 2D datar (flat 2D die-cut graphic illustration emblem)** yang sangat kaya detail visual sesuai topiknya (contoh: untuk anime *Your Name* -> glowing blue and magenta twin comet streaking across a starry twilight sky over a crimson Japanese torii gate and silhouette mountains; untuk konser musik -> vintage chrome electric guitar wrapped in purple lightning bolts with retro soundwaves and halftone starburst; untuk sepak bola -> fierce retro 90s Italian football crest emblem with purple fleur-de-lis lily, flaming vintage leather soccer ball, and bold ribbon banner).
+   - JANGAN sebut pakaian, baju, atau orang — fokus murni ke objek ilustrasinya saja.
+   - Akhiri prompt dengan:
+     * Jika `shirt_color` = "black": `, bold vintage screenprint halftone shading, vibrant crisp ink colors, centered floating composition with wide margin on a pure solid pitch-black #000000 background`
+     * Jika `shirt_color` = "white": `, bold vintage screenprint halftone shading, vibrant crisp vector ink colors, centered floating composition with wide margin on a pure solid #FFFFFF white background`
 
+WAJIB: Array `"designs"` HARUS berisi TEPAT 3 objek lengkap (slot 1, 2, dan 3), TIDAK BOLEH kosong!
 Kembalikan HANYA JSON valid dengan format persis ini:
 {
   "daily_trend_summary": "Ringkasan 2 kalimat tren terbesar hari ini di Indonesia & global",
@@ -143,22 +139,35 @@ def curate_three_designs(
             ],
         }
 
+    target_count = int(config.get("designs_per_day", 3))
     trends_text = format_trends_for_prompt(trends)
     user_prompt = (
         f"Tanggal hari ini (WIB): {today_wib}\n"
         f"Brand: {config.get('brand_name', 'Kila Lifewear')} ({config.get('product_focus', 'Kaos Streetwear')})\n"
-        f"Jumlah desain wajib: {config.get('designs_per_day', 3)}\n\n"
+        f"Jumlah desain wajib di array 'designs': {target_count} objek (slot 1, 2, dan 3).\n\n"
         f"DAFTAR TREN REAL-TIME HARI INI:\n{trends_text}\n\n"
-        "Pilih 3 tren paling potensial untuk dijadikan desain kaos hari ini (Slot 1 Pop Culture/Gaming/Anime/Film, "
-        "Slot 2 Musik/Konser/Band, Slot 3 Streetwear/Lifestyle/Olahraga/Meme). "
-        "Pastikan desain benar-benar mencerminkan topik yang sedang trending hari ini!"
+        "Pilih TEPAT 3 tren paling potensial untuk dijadikan desain kaos hari ini "
+        "(Slot 1: Pop Culture/Gaming/Anime/Film, Slot 2: Musik/Konser/Band, Slot 3: Streetwear/Lifestyle/Olahraga/Meme). "
+        "Pastikan array 'designs' terisi lengkap 3 objek dengan 'image_prompt' bahasa Inggris yang sangat detail!"
     )
 
-    result = generate_json(user_prompt, DESIGNER_SYSTEM_PROMPT, temperature=0.8)
-    designs = result.get("designs") or []
-    if len(designs) < 1:
-        raise RuntimeError(f"[Designer] LLM returned no designs: {result}")
-    return result
+    last_result: Any = None
+    for attempt in range(1, 4):
+        temp = 0.7 if attempt == 1 else 0.45
+        retry_note = (
+            ""
+            if attempt == 1
+            else "\n\nPENTING: Percobaan sebelumnya mengembalikan array 'designs' kosong/kurang. Kali ini WAJIB isi 3 objek lengkap di dalam 'designs'!"
+        )
+        result = generate_json(user_prompt + retry_note, DESIGNER_SYSTEM_PROMPT, temperature=temp)
+        last_result = result
+        designs = result.get("designs") if isinstance(result, dict) else []
+        if isinstance(designs, list) and len(designs) >= 1:
+            print(f"[Designer] Curated {len(designs)} designs on attempt {attempt}.")
+            return result
+        print(f"[Designer] Attempt {attempt} returned empty 'designs', retrying...")
+
+    raise RuntimeError(f"[Designer] LLM returned no designs after 3 attempts: {last_result}")
 
 
 def _sanitize_flux_prompt(prompt: str, shirt_color: str = "black") -> str:
