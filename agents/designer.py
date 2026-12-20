@@ -151,23 +151,17 @@ def curate_three_designs(
         "Pastikan array 'designs' terisi lengkap 3 objek dengan 'image_prompt' bahasa Inggris yang sangat detail!"
     )
 
-    last_result: Any = None
-    for attempt in range(1, 4):
-        temp = 0.7 if attempt == 1 else 0.45
-        retry_note = (
-            ""
-            if attempt == 1
-            else "\n\nPENTING: Percobaan sebelumnya mengembalikan array 'designs' kosong/kurang. Kali ini WAJIB isi 3 objek lengkap di dalam 'designs'!"
-        )
-        result = generate_json(user_prompt + retry_note, DESIGNER_SYSTEM_PROMPT, temperature=temp)
-        last_result = result
-        designs = result.get("designs") if isinstance(result, dict) else []
-        if isinstance(designs, list) and len(designs) >= 1:
-            print(f"[Designer] Curated {len(designs)} designs on attempt {attempt}.")
-            return result
-        print(f"[Designer] Attempt {attempt} returned empty 'designs', retrying...")
+    def _has_designs(obj: Any) -> bool:
+        return isinstance(obj, dict) and isinstance(obj.get("designs"), list) and len(obj["designs"]) >= 1
 
-    raise RuntimeError(f"[Designer] LLM returned no designs after 3 attempts: {last_result}")
+    result = generate_json(
+        user_prompt,
+        DESIGNER_SYSTEM_PROMPT,
+        temperature=0.65,
+        validator=_has_designs,
+    )
+    print(f"[Designer] Curated {len(result['designs'])} designs successfully.")
+    return result
 
 
 def _sanitize_flux_prompt(prompt: str, shirt_color: str = "black") -> str:
