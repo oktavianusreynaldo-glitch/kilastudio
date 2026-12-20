@@ -141,13 +141,45 @@ def curate_three_designs(
 
     target_count = int(config.get("designs_per_day", 3))
     trends_text = format_trends_for_prompt(trends)
+    slot_cats = config.get("slot_categories") or [
+        "Pop Culture / Gaming / Anime / Film",
+        "Musik / Konser / Band / Event Hiburan",
+        "Streetwear / Lifestyle / Olahraga / Meme Viral",
+    ]
+    custom_topic = str(config.get("custom_topic") or "").strip()
+    style_pref = str(config.get("design_style_pref") or "Vintage 90s Bootleg, Retro Japanese Poster, Grunge Tour Tee").strip()
+    color_pref = str(config.get("shirt_color_pref") or "AUTO").upper()
+
+    color_rule = (
+        "Semua desain WAJIB pakai shirt_color: 'black'."
+        if color_pref == "BLACK"
+        else "Semua desain WAJIB pakai shirt_color: 'white'."
+        if color_pref == "WHITE"
+        else "Variasikan shirt_color antara 'black' dan 'white' sesuai kecocokan warna grafis."
+    )
+
+    if custom_topic:
+        focus_instruction = (
+            f"FOKUS TOPIK KHUSUS DARI OWNER HARI INI: '{custom_topic}'.\n"
+            "WAJIB buat 3 variasi konsep desain kaos yang semuanya mengangkat atau berkaitan erat dengan topik khusus tersebut "
+            "(dengan 3 sudut pandang/sub-gaya visual berbeda agar owner punya 3 pilihan terbaik)!"
+        )
+    else:
+        focus_instruction = (
+            f"Pilih TEPAT 3 tren paling potensial untuk dijadikan desain kaos hari ini sesuai cakupan 3 slot:\n"
+            f"- Slot 1: {slot_cats[0]}\n"
+            f"- Slot 2: {slot_cats[1]}\n"
+            f"- Slot 3: {slot_cats[2]}"
+        )
+
     user_prompt = (
         f"Tanggal hari ini (WIB): {today_wib}\n"
         f"Brand: {config.get('brand_name', 'Kila Lifewear')} ({config.get('product_focus', 'Kaos Streetwear')})\n"
+        f"Preferensi Gaya Visual: {style_pref}\n"
+        f"Aturan Warna Kaos: {color_rule}\n"
         f"Jumlah desain wajib di array 'designs': {target_count} objek (slot 1, 2, dan 3).\n\n"
+        f"{focus_instruction}\n\n"
         f"DAFTAR TREN REAL-TIME HARI INI:\n{trends_text}\n\n"
-        "Pilih TEPAT 3 tren paling potensial untuk dijadikan desain kaos hari ini "
-        "(Slot 1: Pop Culture/Gaming/Anime/Film, Slot 2: Musik/Konser/Band, Slot 3: Streetwear/Lifestyle/Olahraga/Meme). "
         "Pastikan array 'designs' terisi lengkap 3 objek dengan 'image_prompt' bahasa Inggris yang sangat detail!"
     )
 
@@ -160,6 +192,10 @@ def curate_three_designs(
         temperature=0.65,
         validator=_has_designs,
     )
+    # Enforce shirt_color preference strictly if BLACK or WHITE selected
+    if color_pref in ("BLACK", "WHITE"):
+        for d in result["designs"]:
+            d["shirt_color"] = color_pref.lower()
     print(f"[Designer] Curated {len(result['designs'])} designs successfully.")
     return result
 

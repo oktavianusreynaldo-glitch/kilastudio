@@ -107,7 +107,16 @@ function setupStudioSheet() {
       .setFontWeight('bold');
     settings.appendRow(['BRAND_NAME', 'Kila Lifewear', 'Nama brand untuk email & katalog']);
     settings.appendRow(['RECIPIENT_EMAIL', 'oktavianusreynaldo@gmail.com', 'Bisa pisahkan beberapa email dengan koma']);
-    settings.appendRow(['DASHBOARD_URL', '', 'URL Cloudflare Pages kamu (misal https://kila-auto-studio.pages.dev)']);
+    settings.appendRow(['DASHBOARD_URL', '', 'URL Cloudflare Pages kamu (misal https://kilastudio.pages.dev)']);
+    settings.appendRow(['TREND_REGIONS', 'ID,US,JP', 'Wilayah Google Trends dipisah koma (ID, US, JP, KR)']);
+    settings.appendRow(['CUSTOM_TOPIC', '', 'Opsional: paksa fokus riset hari ini (misal: Pokemon, Konser Coldplay, F1). Kosongkan untuk otomatis tren harian']);
+    settings.appendRow(['CUSTOM_NEWS_KEYWORDS', 'konser jakarta, pokemon, anime viral, streetwear, timnas', 'Kata kunci tambahan untuk radar Google News ID (pisah koma)']);
+    settings.appendRow(['SLOT_1_CATEGORY', 'Pop Culture / Gaming / Anime / Film', 'Cakupan desain Slot #1']);
+    settings.appendRow(['SLOT_2_CATEGORY', 'Musik / Konser / Band / Event Hiburan', 'Cakupan desain Slot #2']);
+    settings.appendRow(['SLOT_3_CATEGORY', 'Streetwear / Lifestyle / Olahraga / Meme Viral', 'Cakupan desain Slot #3']);
+    settings.appendRow(['DESIGN_STYLE_PREF', 'Vintage 90s Bootleg, Retro Japanese Poster, Grunge Tour Tee', 'Preferensi gaya visual desain kaos']);
+    settings.appendRow(['SHIRT_COLOR_PREF', 'AUTO', 'Pilihan warna kaos: AUTO, BLACK, atau WHITE']);
+    settings.appendRow(['GITHUB_REPO', 'oktavianusreynaldo-glitch/kilastudio', 'Repo GitHub untuk tombol Run Sekarang']);
     settings.setFrozenRows(1);
   }
 
@@ -171,6 +180,9 @@ function doPost(e) {
     }
     if (action === 'save_settings') {
       return _jsonOut(_handleSaveSettings(body.settings || {}));
+    }
+    if (action === 'trigger_github_run') {
+      return _jsonOut(_handleTriggerGithubRun(body));
     }
 
     return _jsonOut({ ok: false, error: 'Unknown POST action: ' + action });
@@ -347,6 +359,58 @@ function _handleSaveSettings(newSettings) {
     }
   });
   return { ok: true, settings: _readSettings() };
+}
+
+function _handleTriggerGithubRun(body) {
+  const props = PropertiesService.getScriptProperties();
+  const pat = (props.getProperty('GITHUB_PAT') || '').trim();
+  const settings = _readSettings();
+  const repo = (body.repo || settings.GITHUB_REPO || 'oktavianusreynaldo-glitch/kilastudio').trim();
+
+  if (!pat) {
+    return {
+      ok: false,
+      needs_pat: true,
+      actions_url: 'https://github.com/' + repo + '/actions/workflows/daily_studio.yml',
+      error: 'GITHUB_PAT belum dipasang di GAS Script Properties. Tambahkan GITHUB_PAT (izin Actions: Read & write) agar tombol Run Sekarang bekerja 1-klik.',
+    };
+  }
+
+  const inputs = { dry_run: 'false' };
+  if (body.custom_topic !== undefined && String(body.custom_topic).trim() !== '') {
+    inputs.custom_topic = String(body.custom_topic).trim();
+  }
+
+  const url = 'https://api.github.com/repos/' + repo + '/actions/workflows/daily_studio.yml/dispatches';
+  const resp = UrlFetchApp.fetch(url, {
+    method: 'post',
+    contentType: 'application/json',
+    muteHttpExceptions: true,
+    headers: {
+      Authorization: 'Bearer ' + pat,
+      Accept: 'application/vnd.github+json',
+      'X-GitHub-Api-Version': '2022-11-28',
+    },
+    payload: JSON.stringify({
+      ref: 'main',
+      inputs: inputs,
+    }),
+  });
+
+  const code = resp.getResponseCode();
+  if (code === 204 || code === 200 || code === 201) {
+    return {
+      ok: true,
+      message: 'GitHub Actions berhasil dipicu! 4 Agent sedang bekerja (~2-3 menit), cek Email & klik Sync sebentar lagi.',
+      actions_url: 'https://github.com/' + repo + '/actions',
+    };
+  }
+
+  return {
+    ok: false,
+    error: 'GitHub API HTTP ' + code + ': ' + resp.getContentText().slice(0, 220),
+    actions_url: 'https://github.com/' + repo + '/actions',
+  };
 }
 
 function _handleSendDailyEmail(body) {

@@ -22,6 +22,7 @@ from agents.copywriter import generate_copywriting
 from agents.designer import curate_three_designs, generate_artwork_image
 from agents.photo_editor import create_photo_package
 from agents.publisher import (
+    fetch_live_settings,
     save_drop_record,
     save_trend_log,
     trigger_daily_email,
@@ -40,26 +41,111 @@ def _slugify(text: str) -> str:
     return slug[:36] or "design"
 
 
+def _build_dynamic_feeds(config: dict[str, Any], live_settings: dict[str, str], custom_topic: str) -> list[dict[str, str]]:
+    """Build live RSS feed list based on user's Google Sheet Settings + optional custom topic."""
+    import urllib.parse
+
+    feeds: list[dict[str, str]] = []
+
+    # 1. If user specified a CUSTOM_TOPIC, prioritize live Google News for that exact topic first!
+    if custom_topic:
+        q = urllib.parse.quote_plus(custom_topic)
+        feeds.append({
+            "name": f"Google News ID - Fokus: {custom_topic}",
+            "url": f"https://news.google.com/rss/search?q={q}&hl=id&gl=ID&ceid=ID:id",
+            "region": "ID",
+        })
+        feeds.append({
+            "name": f"Google News Global - Fokus: {custom_topic}",
+            "url": f"https://news.google.com/rss/search?q={q}&hl=en-US&gl=US&ceid=US:en",
+            "region": "US",
+        })
+
+    # 2. Regions from Settings (default ID,US,JP)
+    raw_regions = live_settings.get("TREND_REGIONS", "").strip()
+    regions = [r.strip().upper() for r in raw_regions.split(",") if r.strip()] if raw_regions else ["ID", "US", "JP"]
+    region_labels = {"ID": "Indonesia", "US": "Global (US)", "JP": "Japan (Anime/Game)", "KR": "Korea (K-Pop/Fashion)"}
+    for reg in regions:
+        feeds.append({
+            "name": f"Google Trends {region_labels.get(reg, reg)}",
+            "url": f"https://trends.google.com/trending/rss?geo={reg}",
+            "region": reg,
+        })
+
+    # 3. Custom News Keywords from Settings
+    raw_kw = live_settings.get("CUSTOM_NEWS_KEYWORDS", "").strip()
+    if raw_kw:
+        keywords = [k.strip() for k in raw_kw.split(",") if k.strip()]
+        # Group into chunks of 3 keywords per RSS query so Google News returns rich results
+        for i in range(0, len(keywords), 3):
+            chunk = keywords[i : i + 3]
+            q = urllib.parse.quote_plus(" OR ".join(chunk))
+            feeds.append({
+                "name": f"Google News ID - {' / '.join(chunk)}",
+                "url": f"https://news.google.com/rss/search?q={q}&hl=id&gl=ID&ceid=ID:id",
+                "region": "ID",
+            })
+    else:
+        # Fall back to default news feeds in studio_config.json
+        for f in config.get("trend_feeds", []):
+            if "news.google.com" in f.get("url", ""):
+                feeds.append(f)
+
+    return feeds
+
+
 def run_pipeline(dry_run: bool = False, skip_publish: bool = False, max_designs: int = 3) -> list[dict[str, Any]]:
     config = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
     now_wib = datetime.now(WIB)
     date_str = now_wib.strftime("%Y-%m-%d")
     timestamp_wib = now_wib.strftime("%Y-%m-%d %H:%M WIB")
-    brand_name = config.get("brand_name", "Kila Lifewear")
-    recipient_email = os.environ.get("RECIPIENT_EMAIL", "").strip() or config.get(
-        "recipient_email", "oktavianusreynaldo@gmail.com"
+
+    # Fetch live user-configured Settings from Google Sheets (if connected)
+    live_settings = {} if dry_run else fetch_live_settings()
+    if live_settings:
+        print(f"[Config] Loaded {len(live_settings)} live settings from Google Sheets.")
+
+    brand_name = live_settings.get("BRAND_NAME", "").strip() or config.get("brand_name", "Kila Lifewear")
+    recipient_email = (
+        live_settings.get("RECIPIENT_EMAIL", "").strip()
+        or os.environ.get("RECIPIENT_EMAIL", "").strip()
+        or config.get("recipient_email", "oktavianusreynaldo@gmail.com")
     )
-    dashboard_url = os.environ.get("DASHBOARD_URL", "").strip()
+    dashboard_url = (
+        os.environ.get("DASHBOARD_URL", "").strip()
+        or live_settings.get("DASHBOARD_URL", "").strip()
+    )
+
+    # Custom topic override from Run Anytime button takes highest priority over Sheet CUSTOM_TOPIC
+    custom_topic = (
+        os.environ.get("CUSTOM_TOPIC_OVERRIDE", "").strip()
+        or live_settings.get("CUSTOM_TOPIC", "").strip()
+    )
+
+    # Merge live slot/style/color preferences into runtime config
+    config["brand_name"] = brand_name
+    config["custom_topic"] = custom_topic
+    config["slot_categories"] = [
+        live_settings.get("SLOT_1_CATEGORY", "").strip() or "Pop Culture / Gaming / Anime / Film",
+        live_settings.get("SLOT_2_CATEGORY", "").strip() or "Musik / Konser / Band / Event Hiburan",
+        live_settings.get("SLOT_3_CATEGORY", "").strip() or "Streetwear / Lifestyle / Olahraga / Meme Viral",
+    ]
+    config["design_style_pref"] = (
+        live_settings.get("DESIGN_STYLE_PREF", "").strip()
+        or "Vintage 90s Bootleg, Retro Japanese Poster, Grunge Tour Tee"
+    )
+    config["shirt_color_pref"] = (live_settings.get("SHIRT_COLOR_PREF", "").strip() or "AUTO").upper()
 
     run_dir = ROOT_DIR / "output" / date_str
     run_dir.mkdir(parents=True, exist_ok=True)
 
     print(f"=== {brand_name} Auto Studio — {timestamp_wib} ===")
-    print(f"Mode: dry_run={dry_run}, skip_publish={skip_publish}")
+    print(f"Mode: dry_run={dry_run}, skip_publish={skip_publish}, custom_topic='{custom_topic or 'AUTO'}'")
 
     # 1. Trend Scout
-    print("\n[1/5] Trend Scout: Fetching live trends (ID/US/JP + Concert/Pop-Culture News)...")
-    raw_trends = [] if dry_run else fetch_daily_trends(config.get("trend_feeds", []))
+    dynamic_feeds = _build_dynamic_feeds(config, live_settings, custom_topic)
+    print(f"\n[1/5] Trend Scout: Fetching live trends from {len(dynamic_feeds)} configured feeds...")
+    raw_trends = [] if dry_run else fetch_daily_trends(dynamic_feeds)
     print(f"[1/5] Collected {len(raw_trends)} unique trend signals.")
 
     # 2. Agent 1 — Desainer (Curation)

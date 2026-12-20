@@ -34,6 +34,27 @@ def _post_gas(payload: dict[str, Any], timeout: int = 120) -> dict[str, Any]:
     return data
 
 
+def fetch_live_settings(timeout: int = 30) -> dict[str, str]:
+    """Fetch live user-configured research & design settings from the Google Sheet Settings tab."""
+    gas_url = os.environ.get("GAS_WEBAPP_URL", "").strip()
+    if not gas_url:
+        return {}
+    try:
+        resp = requests.get(
+            gas_url,
+            params={"action": "get_settings"},
+            timeout=timeout,
+            allow_redirects=True,
+        )
+        resp.raise_for_status()
+        data = resp.json()
+        if data.get("ok") and isinstance(data.get("settings"), dict):
+            return {str(k): str(v) for k, v in data["settings"].items()}
+    except Exception as exc:
+        print(f"[Publisher] Warning: could not fetch live settings from GAS ({exc}); using default config.")
+    return {}
+
+
 def upload_asset_to_drive(
     file_path: Path,
     date_str: str,

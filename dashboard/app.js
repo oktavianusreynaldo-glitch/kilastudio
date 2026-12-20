@@ -6,6 +6,7 @@ const STORAGE_SECRET = 'kila_studio_secret';
 const state = {
   mode: 'demo', // 'demo' | 'live'
   drops: [],
+  settings: {},
   trendSummary: '',
   filterDate: 'ALL',
   filterRisk: 'ALL',
@@ -249,6 +250,7 @@ async function loadData() {
 
     state.mode = 'live';
     state.drops = data.drops || [];
+    state.settings = data.settings || {};
     state.trendSummary = data.trend_summary || 'Terhubung live ke Google Sheets Kila Auto Studio.';
     badge.textContent = 'LIVE • SHEETS';
     badge.className = 'conn-badge live';
@@ -661,6 +663,127 @@ document.addEventListener('DOMContentLoaded', () => {
 
   document.getElementById('btnSync').addEventListener('click', loadData);
 
+  // Research Scope & Run Anytime modal
+  document.getElementById('btnResearch').addEventListener('click', openResearchModal);
+  document.getElementById('btnSaveResearch').addEventListener('click', () => saveResearchConfig(false));
+  document.getElementById('btnSaveAndRun').addEventListener('click', () => saveResearchConfig(true));
+
   // Initial load
   loadData();
 });
+
+function openResearchModal() {
+  const s = state.settings || {};
+  document.getElementById('cfgCustomTopic').value = s.CUSTOM_TOPIC || '';
+  document.getElementById('cfgNewsKeywords').value =
+    s.CUSTOM_NEWS_KEYWORDS || 'konser jakarta, pokemon, anime viral, streetwear, timnas';
+  document.getElementById('cfgSlot1').value = s.SLOT_1_CATEGORY || 'Pop Culture / Gaming / Anime / Film';
+  document.getElementById('cfgSlot2').value = s.SLOT_2_CATEGORY || 'Musik / Konser / Band / Event Hiburan';
+  document.getElementById('cfgSlot3').value = s.SLOT_3_CATEGORY || 'Streetwear / Lifestyle / Olahraga / Meme Viral';
+  document.getElementById('cfgDesignStyle').value =
+    s.DESIGN_STYLE_PREF || 'Vintage 90s Bootleg, Retro Japanese Poster, Grunge Tour Tee';
+  document.getElementById('cfgShirtColor').value = (s.SHIRT_COLOR_PREF || 'AUTO').toUpperCase();
+  document.getElementById('cfgRecipientEmail').value = s.RECIPIENT_EMAIL || 'oktavianusreynaldo@gmail.com';
+
+  const activeRegions = (s.TREND_REGIONS || 'ID,US,JP')
+    .split(',')
+    .map((r) => r.trim().toUpperCase());
+  document.querySelectorAll('#cfgRegions input[type="checkbox"]').forEach((cb) => {
+    cb.checked = activeRegions.includes(cb.value);
+  });
+
+  const fb = document.getElementById('runFeedbackBox');
+  fb.className = 'run-feedback hidden';
+  fb.innerHTML = '';
+
+  document.getElementById('researchModal').classList.remove('hidden');
+}
+
+async function saveResearchConfig(triggerRunNow) {
+  const gasUrl = (localStorage.getItem(STORAGE_GAS_URL) || '').trim();
+  const secret = (localStorage.getItem(STORAGE_SECRET) || '').trim();
+  const fb = document.getElementById('runFeedbackBox');
+
+  if (!gasUrl) {
+    fb.className = 'run-feedback warn';
+    fb.innerHTML = 'Hubungkan dulu <strong>⚙ Koneksi GAS</strong> agar pengaturan tersimpan ke Google Sheets dan bisa memicu Run Anytime.';
+    return;
+  }
+
+  const checkedRegions = Array.from(document.querySelectorAll('#cfgRegions input[type="checkbox"]:checked')).map(
+    (cb) => cb.value
+  );
+
+  const newSettings = {
+    CUSTOM_TOPIC: document.getElementById('cfgCustomTopic').value.trim(),
+    TREND_REGIONS: checkedRegions.length ? checkedRegions.join(',') : 'ID,US,JP',
+    CUSTOM_NEWS_KEYWORDS: document.getElementById('cfgNewsKeywords').value.trim(),
+    SLOT_1_CATEGORY: document.getElementById('cfgSlot1').value.trim(),
+    SLOT_2_CATEGORY: document.getElementById('cfgSlot2').value.trim(),
+    SLOT_3_CATEGORY: document.getElementById('cfgSlot3').value.trim(),
+    DESIGN_STYLE_PREF: document.getElementById('cfgDesignStyle').value.trim(),
+    SHIRT_COLOR_PREF: document.getElementById('cfgShirtColor').value,
+    RECIPIENT_EMAIL: document.getElementById('cfgRecipientEmail').value.trim(),
+  };
+
+  const btnSave = document.getElementById('btnSaveResearch');
+  const btnRun = document.getElementById('btnSaveAndRun');
+  btnSave.disabled = true;
+  btnRun.disabled = true;
+
+  try {
+    // 1. Save settings to Google Sheet
+    const saveRes = await fetch(gasUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({
+        action: 'save_settings',
+        secret,
+        settings: newSettings,
+      }),
+    });
+    const saveData = await saveRes.json();
+    if (!saveData.ok) throw new Error(saveData.error || 'Gagal menyimpan Settings');
+
+    state.settings = saveData.settings || { ...state.settings, ...newSettings };
+
+    if (!triggerRunNow) {
+      fb.className = 'run-feedback ok';
+      fb.innerHTML = '✓ Pengaturan riset berhasil disimpan ke tab <strong>Settings</strong> Google Sheets! Berlaku otomatis untuk jadwal 07:00 WIB & run berikutnya.';
+      showToast('✓ Pengaturan riset tersimpan');
+      return;
+    }
+
+    // 2. Trigger GitHub Actions live right now!
+    fb.className = 'run-feedback ok';
+    fb.innerHTML = '⏳ Pengaturan tersimpan. Memicu 4 Agent di GitHub Actions...';
+
+    const runRes = await fetch(gasUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({
+        action: 'trigger_github_run',
+        secret,
+        custom_topic: newSettings.CUSTOM_TOPIC,
+      }),
+    });
+    const runData = await runRes.json();
+
+    if (runData.ok) {
+      fb.className = 'run-feedback ok';
+      fb.innerHTML = `🚀 <strong>${escapeHtml(runData.message)}</strong><br/><a href="${escapeHtml(runData.actions_url)}" target="_blank">Pantau progress live di GitHub Actions →</a>`;
+      showToast('🚀 4 Agent sedang jalan sekarang!');
+    } else if (runData.needs_pat) {
+      fb.className = 'run-feedback warn';
+      fb.innerHTML = `✓ Pengaturan sudah tersimpan di Google Sheets!<br/>Supaya tombol ini bisa memicu GitHub 1-klik, tambahkan <code>GITHUB_PAT</code> di GAS Script Properties — atau klik langsung: <a href="${escapeHtml(runData.actions_url)}" target="_blank">Buka GitHub Actions & klik Run workflow →</a>`;
+    } else {
+      throw new Error(runData.error || 'Gagal memicu GitHub Actions');
+    }
+  } catch (err) {
+    fb.className = 'run-feedback warn';
+    fb.innerHTML = `Gagal: ${escapeHtml(err.message)}`;
+  } finally {
+    btnSave.disabled = false;
+    btnRun.disabled = false;
+  }
+}

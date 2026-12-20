@@ -22,8 +22,9 @@
 
       <div class="topbar-actions">
         <span id="connBadge" class="conn-badge demo">DEMO MODE</span>
+        <button id="btnResearch" class="btn btn-primary" title="Atur cakupan riset AI & jalankan kapan saja">🎯 Atur Riset & Run</button>
         <button id="btnSync" class="btn btn-ghost" title="Sinkronisasi data dari Google Sheets">↻ Sync</button>
-        <button id="btnSettings" class="btn btn-primary">⚙ Koneksi GAS</button>
+        <button id="btnSettings" class="btn btn-ghost">⚙ Koneksi GAS</button>
       </div>
     </div>
   </header>
@@ -125,6 +126,84 @@
           </div>
 
           <div id="kitContent" class="kit-content"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Research Scope & Run Anytime Modal -->
+  <div id="researchModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-backdrop" data-close="researchModal"></div>
+    <div class="modal-card modal-md">
+      <div class="modal-header">
+        <div>
+          <div class="modal-meta">KONTROL CAKUPAN RISET & RUN ANYTIME</div>
+          <h2>🎯 Atur Riset AI & Jalankan Sekarang</h2>
+        </div>
+        <button class="icon-close" data-close="researchModal">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="field">
+          <label for="cfgCustomTopic">🔥 Fokus Topik Khusus (Opsional — kosongkan untuk otomatis tren harian)</label>
+          <input id="cfgCustomTopic" type="text" placeholder="Contoh: Pokemon 90s, Konser Coldplay Jakarta, F1 Racing, One Piece..." />
+          <small class="field-hint">Jika diisi, ke-3 desain akan fokus menggarap topik ini dari 3 sudut pandang gaya berbeda.</small>
+        </div>
+
+        <div class="field">
+          <label>🌏 Wilayah Radar Google Trends</label>
+          <div class="region-checks" id="cfgRegions">
+            <label class="check-pill"><input type="checkbox" value="ID" checked /> 🇮🇩 Indonesia (ID)</label>
+            <label class="check-pill"><input type="checkbox" value="US" checked /> 🇺🇸 Global (US)</label>
+            <label class="check-pill"><input type="checkbox" value="JP" checked /> 🇯🇵 Jepang (JP)</label>
+            <label class="check-pill"><input type="checkbox" value="KR" /> 🇰🇷 Korea (KR)</label>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="cfgNewsKeywords">📰 Kata Kunci Berita Tambahan (pisahkan dengan koma)</label>
+          <input id="cfgNewsKeywords" type="text" placeholder="konser jakarta, pokemon, anime viral, streetwear, timnas, F1" />
+        </div>
+
+        <div class="grid-3">
+          <div class="field">
+            <label for="cfgSlot1">Slot #1</label>
+            <input id="cfgSlot1" type="text" placeholder="Pop Culture / Anime / Game" />
+          </div>
+          <div class="field">
+            <label for="cfgSlot2">Slot #2</label>
+            <input id="cfgSlot2" type="text" placeholder="Musik / Konser / Band" />
+          </div>
+          <div class="field">
+            <label for="cfgSlot3">Slot #3</label>
+            <input id="cfgSlot3" type="text" placeholder="Streetwear / Olahraga / Meme" />
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="field">
+            <label for="cfgDesignStyle">🎨 Preferensi Gaya Desain</label>
+            <input id="cfgDesignStyle" type="text" placeholder="Vintage 90s Bootleg, Retro Poster, Grunge" />
+          </div>
+          <div class="field">
+            <label for="cfgShirtColor">👕 Warna Kaos</label>
+            <select id="cfgShirtColor" class="select-input">
+              <option value="AUTO">Auto (Variasi Hitam & Putih)</option>
+              <option value="BLACK">Hanya Kaos Hitam</option>
+              <option value="WHITE">Hanya Kaos Putih</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="cfgRecipientEmail">📧 Email Penerima (bisa lebih dari 1, pisahkan koma)</label>
+          <input id="cfgRecipientEmail" type="text" placeholder="oktavianusreynaldo@gmail.com" />
+        </div>
+
+        <div id="runFeedbackBox" class="run-feedback hidden"></div>
+
+        <div class="modal-footer-actions">
+          <button id="btnSaveResearch" class="btn btn-ghost">💾 Simpan Pengaturan</button>
+          <button id="btnSaveAndRun" class="btn btn-primary">🚀 Simpan & Run 4 Agent Sekarang</button>
         </div>
       </div>
     </div>
