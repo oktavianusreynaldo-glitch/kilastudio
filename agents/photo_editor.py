@@ -254,10 +254,10 @@ def _render_catalog_hero_card(
         alpha = int(175 * (1.0 - y / 150))
         draw.line([(0, y), (size, y)], fill=(12, 13, 16, alpha))
 
-    # Bottom sleek commercial footer gradient bar
-    for i in range(220):
-        y = size - 220 + i
-        alpha = int(215 * (i / 220))
+    # Bottom sleek commercial footer gradient bar (stronger contrast on both dark & light backdrops)
+    for i in range(250):
+        y = size - 250 + i
+        alpha = int(238 * (i / 250))
         draw.line([(0, y), (size, y)], fill=(10, 11, 14, alpha))
 
     font_brand = _load_font(26, bold=True)
@@ -278,15 +278,15 @@ def _render_catalog_hero_card(
     title = str(design.get("design_title", "STREETWEAR DROP")).upper()[:28]
     style = str(design.get("design_style", "Vintage Streetwear Graphic"))[:46]
     draw.text((44, size - 156), title, fill=(255, 255, 255, 255), font=font_title)
-    draw.text((44, size - 96), style, fill=(215, 218, 224, 235), font=font_sub)
+    draw.text((44, size - 96), style, fill=(225, 228, 234, 245), font=font_sub)
 
     specs = ["COTTON COMBED 24S", "HIGH-DENSITY DTF", "OVERSIZE UNISEX"]
     sx = 44
     for sp in specs:
         bb = draw.textbbox((0, 0), sp, font=font_tag)
         pw = (bb[2] - bb[0]) + 28
-        draw.rounded_rectangle((sx, size - 58, sx + pw, size - 22), radius=10, fill=(255, 255, 255, 34), outline=(255, 255, 255, 95), width=1)
-        draw.text((sx + 14, size - 51), sp, fill=(248, 248, 250, 245), font=font_tag)
+        draw.rounded_rectangle((sx, size - 58, sx + pw, size - 22), radius=10, fill=(16, 17, 22, 215), outline=(250, 204, 21, 130), width=1)
+        draw.text((sx + 14, size - 51), sp, fill=(250, 250, 252, 255), font=font_tag)
         sx += pw + 12
 
     out = Image.alpha_composite(card, overlay)

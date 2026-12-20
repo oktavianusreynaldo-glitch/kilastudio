@@ -34,12 +34,14 @@ Tugasmu:
      * "AMAN" — desain original/umum/lifestyle/parodi aman komersial
      * "HATI-HATI IP" — terinspirasi pop-culture/event populer (disarankan pakai judul SEO aman tanpa nama merek resmi)
      * "RISIKO TINGGI" — referensi sangat dekat ke karakter/band/merek berhak cipta besar (perlu kurasi manual sebelum iklan/marketplace)
-5. Untuk setiap desain, tulis `image_prompt` dalam BAHASA INGGRIS yang dioptimalkan khusus untuk **FLUX T-Shirt DTF Artwork**:
-   - WAJIB menyebut: isolated centered graphic t-shirt print design, NO t-shirt mockup, NO person, NO model, NO frame border.
-   - WAJIB menentukan background polos solid sesuai warna kaos:
-     * Jika `shirt_color` = "black": akhiri prompt dengan `on a pure pitch-black solid #000000 background, clean isolated silhouette edges, high contrast vibrant DTF screenprint graphic`
-     * Jika `shirt_color` = "white": akhiri prompt dengan `on a pure clean white solid #FFFFFF background, clean isolated silhouette edges, bold crisp DTF screenprint graphic`
-   - Hindari kalimat panjang di dalam gambar (maksimal 1-2 kata pendek yang kuat, atau fokus ke ilustrasi/grafis ikonik agar tidak typo di FLUX).
+5. Untuk setiap desain, tulis `image_prompt` dalam BAHASA INGGRIS yang dioptimalkan khusus untuk **FLUX 2D Flat Graphic Illustration / Die-Cut Sticker Artwork**:
+   - **ATURAN KERAS (DILARANG KERAS):** JANGAN PERNAH menulis kata `t-shirt`, `shirt`, `tee`, `mockup`, `person`, `model`, `mannequin`, `wearing`, `human`, `body`, `clothing`, `apparel`, atau kalimat negatif seperti `no mockup` / `no person` di dalam `image_prompt`! (Karena model FLUX akan salah menggambar baju atau orang!)
+   - Fokus 100% hanya mendeskripsikan **ilustrasi grafis 2D datar (flat 2D die-cut vector/screenprint artwork)** yang kaya detail, keren, dan sangat spesifik dengan topiknya (misal: untuk anime *Your Name* → komet biru-magenta bercahaya membelah langit senja di atas gerbang torii Jepang & bintang retro; untuk konser rock → gitar listrik chrome menyala dengan petir ungu, speaker vintage, & tipografi grunge; untuk bola → emblem retro crest bola api bergaya vintage 90s sportswear).
+   - WAJIB awali dengan: `Flat 2D die-cut graphic illustration emblem,`
+   - WAJIB akhiri dengan:
+     * Jika `shirt_color` = "black": `, bold vintage screenprint halftone shading, vibrant crisp ink colors, centered floating composition with wide empty margin on a pure solid pitch-black #000000 background`
+     * Jika `shirt_color` = "white": `, bold vintage screenprint halftone shading, crisp vibrant vector ink colors, centered floating composition with wide empty margin on a pure solid #FFFFFF white background`
+   - Hindari kalimat panjang di dalam gambar (maksimal 1-2 kata pendek yang kuat, atau murni ilustrasi grafis ikonik agar tidak typo).
 
 Kembalikan HANYA JSON valid dengan format persis ini:
 {
@@ -159,6 +161,43 @@ def curate_three_designs(
     return result
 
 
+def _sanitize_flux_prompt(prompt: str, shirt_color: str = "black") -> str:
+    """Strip apparel/human/negative tokens that trick FLUX into drawing a shirt-inside-a-shirt."""
+    import re
+
+    cleaned = prompt or ""
+    # Remove negative clauses like "no t-shirt mockup", "without person", etc.
+    cleaned = re.sub(
+        r"\b(?:no|without|avoid)\s+(?:a\s+)?(?:t-?shirts?|shirts?|tees?|mockups?|persons?|models?|people|humans?|mannequins?|clothing|apparel|garments?|borders?|frames?)\b",
+        "",
+        cleaned,
+        flags=re.IGNORECASE,
+    )
+    # Remove any stray shirt/model/person nouns
+    cleaned = re.sub(
+        r"\b(?:t-?shirts?|shirts?|tees?|mockups?|persons?|models?|mannequins?|wearing|clothing|apparel|garments?)\b",
+        "",
+        cleaned,
+        flags=re.IGNORECASE,
+    )
+    cleaned = re.sub(r"\s*,\s*,+", ", ", cleaned)
+    cleaned = re.sub(r"\s+", " ", cleaned).strip(" ,.")
+
+    prefix = "Flat 2D die-cut sticker graphic artwork illustration, pure isolated emblem, "
+    if not cleaned.lower().startswith("flat 2d"):
+        cleaned = prefix + cleaned
+
+    bg_suffix = (
+        ", centered floating artwork with wide empty margin on a pure flat pitch-black #000000 solid background, bold vintage screenprint halftone style"
+        if shirt_color.lower() == "black"
+        else ", centered floating artwork with wide empty margin on a pure flat #FFFFFF solid white background, bold crisp vector screenprint style"
+    )
+    if "#000000" not in cleaned and "#ffffff" not in cleaned.lower():
+        cleaned = cleaned + bg_suffix
+
+    return cleaned[:1900]
+
+
 def _generate_via_cloudflare_flux(prompt: str) -> bytes:
     account_id = os.environ.get("CF_ACCOUNT_ID", "").strip()
     api_token = os.environ.get("CF_API_TOKEN", "").strip()
@@ -169,7 +208,7 @@ def _generate_via_cloudflare_flux(prompt: str) -> bytes:
     url = f"https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/run/{model}"
     payload = {
         "prompt": prompt,
-        "num_steps": 6,
+        "steps": 6,
     }
     resp = requests.post(
         url,
@@ -177,7 +216,8 @@ def _generate_via_cloudflare_flux(prompt: str) -> bytes:
         json=payload,
         timeout=90,
     )
-    resp.raise_for_status()
+    if resp.status_code >= 400:
+        raise RuntimeError(f"Cloudflare HTTP {resp.status_code}: {resp.text[:300]}")
     content_type = resp.headers.get("Content-Type", "").lower()
     if "application/json" in content_type:
         data = resp.json()
@@ -255,7 +295,9 @@ def _generate_offline_graphic(design: dict[str, Any]) -> bytes:
 def generate_artwork_image(design: dict[str, Any], out_path: Path, dry_run: bool = False) -> tuple[Path, str]:
     """Generate raw t-shirt artwork using Cloudflare FLUX (Free) -> Pollinations (Free) fallback."""
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    prompt = design.get("image_prompt", "")
+    shirt_color = design.get("shirt_color", "black")
+    prompt = _sanitize_flux_prompt(design.get("image_prompt", ""), shirt_color=shirt_color)
+    design["image_prompt"] = prompt
 
     if dry_run:
         img_bytes = _generate_offline_graphic(design)
@@ -278,6 +320,9 @@ def generate_artwork_image(design: dict[str, Any], out_path: Path, dry_run: bool
         print(f"[Designer] Generating Slot {design.get('slot')} via Pollinations.ai (FLUX)...")
         img_bytes = _generate_via_pollinations(prompt)
         img = Image.open(io.BytesIO(img_bytes)).convert("RGB")
+        # Crop bottom 7% to cleanly remove any corner watermark on fallback images
+        w, h = img.size
+        img = img.crop((0, 0, w, int(h * 0.93)))
         img.save(out_path, format="PNG")
         return out_path, "pollinations-flux"
     except Exception as exc:

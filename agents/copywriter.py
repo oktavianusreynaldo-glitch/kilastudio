@@ -103,4 +103,54 @@ def generate_copywriting(
         f"Level Risiko HAKI: {ip_risk} ({design.get('ip_risk_note', '')})\n\n"
         "Buat paket copywriting lengkap siap launching dalam format JSON sesuai instruksi."
     )
-    return generate_json(prompt, COPYWRITER_SYSTEM_PROMPT, temperature=0.75)
+    raw = generate_json(prompt, COPYWRITER_SYSTEM_PROMPT, temperature=0.75)
+    if not isinstance(raw, dict):
+        raw = {}
+
+    # Normalize keys so SEO / captions / scripts are NEVER blank even if an LLM varies casing or nesting
+    lower_map = {str(k).lower(): v for k, v in raw.items()}
+    nested_seo = lower_map.get("seo_titles") if isinstance(lower_map.get("seo_titles"), dict) else {}
+
+    seo_main = (
+        lower_map.get("seo_title_main")
+        or lower_map.get("seo_utama")
+        or nested_seo.get("main")
+        or f"Kaos Oversize {title} {trend[:26]} Vintage Graphic Cotton Combed 24s DTF Unisex"
+    )
+    seo_safe = (
+        lower_map.get("seo_title_safe")
+        or lower_map.get("seo_aman_haki")
+        or nested_seo.get("safe")
+        or f"Kaos Oversize {title} {style[:26]} Streetwear Cotton Combed 24s DTF Unisex"
+    )
+    desc = (
+        lower_map.get("marketplace_description")
+        or lower_map.get("description")
+        or f"Kaos Oversize {title} ({style}) — 100% Cotton Combed 24s tebal & adem, sablon DTF high-density tajam tahan cuci."
+    )
+    captions = lower_map.get("captions") if isinstance(lower_map.get("captions"), dict) else {}
+    script = lower_map.get("video_script_15s") if isinstance(lower_map.get("video_script_15s"), list) else []
+
+    return {
+        "seo_title_main": str(seo_main).strip()[:100],
+        "seo_title_safe": str(seo_safe).strip()[:100],
+        "marketplace_description": str(desc).strip(),
+        "captions": {
+            "instagram": str(captions.get("instagram") or f"New Drop: {title} — {style} di atas Combed 24s & DTF tajam!"),
+            "tiktok": str(captions.get("tiktok") or f"Lagi rame {trend}! Cek kaos {title} di keranjang kuning 🔥"),
+            "threads": str(captions.get("threads") or f"Vibes {trend} hari ini cocok banget buat kaos {title}. Drop terbatas!"),
+        },
+        "hashtags": str(lower_map.get("hashtags") or "#KilaLifewear #KaosOversize #KaosStreetwear #Combed24s #DTFPrint"),
+        "hook_overlay_text": str(lower_map.get("hook_overlay_text") or f"TREND DROP: {title[:18]}"),
+        "cta_overlay_text": str(lower_map.get("cta_overlay_text") or "LIMITED BATCH • CEK BIO"),
+        "video_script_15s": script or [
+            {"time": "0-3s", "scene": "Hook", "visual": "Zoom grafis utama", "voiceover": f"Lagi rame soal {trend}, langsung kita bikin versi streetwear-nya!"},
+            {"time": "3-7s", "scene": "Reveal", "visual": "Full mockup studio kaos", "voiceover": f"Kenalin {title}, desain {style} yang super clean."},
+            {"time": "7-11s", "scene": "Detail", "visual": "Close-up sablon DTF", "voiceover": "Cotton Combed 24s adem tebal + sablon DTF tajam anti pecah."},
+            {"time": "11-15s", "scene": "CTA", "visual": "Catalog card + CTA", "voiceover": "Stok batch pertama terbatas, checkout sekarang sebelum sold out!"},
+        ],
+        "veo_grok_video_prompt": str(
+            lower_map.get("veo_grok_video_prompt")
+            or f"Vertical 9:16 fashion reel of a stylish Indonesian young adult walking through Jakarta wearing this exact {design.get('shirt_color', 'black')} oversized graphic t-shirt with the centered '{title}' print unchanged, 35mm cinematic lighting."
+        ),
+    }
