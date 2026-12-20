@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kila Auto Studio — 4-Agent Daily Drop Command Center</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-mark">K</div>
+        <div>
+          <div class="brand-title">KILA AUTO STUDIO</div>
+          <div class="brand-sub">4-Agent Apparel Drop • 07:00 WIB Daily</div>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <span id="connBadge" class="conn-badge demo">DEMO MODE</span>
+        <button id="btnSync" class="btn btn-ghost" title="Sinkronisasi data dari Google Sheets">↻ Sync</button>
+        <button id="btnSettings" class="btn btn-primary">⚙ Koneksi GAS</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- 4 Agents Pipeline Strip -->
+    <section class="agents-strip">
+      <div class="agent-chip"><span class="dot yellow"></span><strong>01 Desainer</strong><small>Trend Radar + FLUX</small></div>
+      <div class="agent-chip"><span class="dot blue"></span><strong>02 Copywriter</strong><small>SEO + Script + Veo</small></div>
+      <div class="agent-chip"><span class="dot emerald"></span><strong>03 Photo Editor</strong><small>4x Studio Mockup</small></div>
+      <div class="agent-chip"><span class="dot purple"></span><strong>04 Video Editor</strong><small>FFmpeg 9:16 Reel</small></div>
+    </section>
+
+    <!-- Trend Radar Summary Banner -->
+    <section class="trend-banner">
+      <div class="trend-banner-head">
+        <span class="pill-radar">📡 RADAR TREN HARIAN</span>
+        <span id="statsSummary" class="stats-inline">3 Drops • 0 Approved</span>
+      </div>
+      <p id="trendSummaryText" class="trend-text">Memuat ringkasan tren harian...</p>
+    </section>
+
+    <!-- Filters -->
+    <section class="filters-bar">
+      <div class="filter-group">
+        <label for="dateFilter">Tanggal</label>
+        <select id="dateFilter">
+          <option value="ALL">Semua Tanggal</option>
+        </select>
+      </div>
+
+      <div class="filter-group">
+        <label for="riskFilter">Risiko IP</label>
+        <select id="riskFilter">
+          <option value="ALL">Semua Level IP</option>
+          <option value="AMAN">🟢 Aman Komersial</option>
+          <option value="HATI-HATI IP">🟡 Hati-Hati IP</option>
+          <option value="RISIKO TINGGI">🔴 Risiko Tinggi</option>
+        </select>
+      </div>
+
+      <div class="status-tabs" id="statusTabs">
+        <button class="tab-btn active" data-status="ALL">Semua</button>
+        <button class="tab-btn" data-status="NEW">New</button>
+        <button class="tab-btn" data-status="APPROVED">Approved</button>
+        <button class="tab-btn" data-status="LAUNCHED">Launched</button>
+        <button class="tab-btn" data-status="REJECTED">Rejected</button>
+      </div>
+    </section>
+
+    <!-- Drops Grid -->
+    <section id="dropsGrid" class="drops-grid"></section>
+  </main>
+
+  <!-- Detail & Launch Kit Modal -->
+  <div id="detailModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-backdrop" data-close="detailModal"></div>
+    <div class="modal-card modal-lg">
+      <div class="modal-header">
+        <div>
+          <div id="modalMeta" class="modal-meta"></div>
+          <h2 id="modalTitle">Design Title</h2>
+        </div>
+        <button class="icon-close" data-close="detailModal">✕</button>
+      </div>
+
+      <div class="modal-body detail-layout">
+        <!-- Left: Visuals + Status -->
+        <div class="detail-visual-col">
+          <div class="main-preview-wrap">
+            <img id="modalMainImg" src="" alt="Preview" />
+          </div>
+          <div class="thumb-strip" id="modalThumbStrip"></div>
+
+          <div class="drive-links" id="modalDriveLinks"></div>
+
+          <div class="status-control-box">
+            <div class="box-label">Status Produksi & Catatan</div>
+            <div class="status-btn-row" id="modalStatusBtns">
+              <button class="btn-status" data-set-status="NEW">New</button>
+              <button class="btn-status approve" data-set-status="APPROVED">✓ Approve</button>
+              <button class="btn-status launch" data-set-status="LAUNCHED">🚀 Launched</button>
+              <button class="btn-status reject" data-set-status="REJECTED">✕ Reject</button>
+            </div>
+            <textarea id="modalNotes" rows="2" placeholder="Catatan produksi (misal: cetak 20 pcs Combed 24s L/XL, pakai judul safe SEO)..."></textarea>
+            <button id="btnSaveNotes" class="btn btn-primary btn-full">Simpan Status & Catatan ke Sheets</button>
+          </div>
+        </div>
+
+        <!-- Right: Copywriting & Video Kit -->
+        <div class="detail-copy-col">
+          <div id="modalIpBox" class="ip-alert-box"></div>
+
+          <div class="kit-tabs" id="kitTabs">
+            <button class="kit-tab active" data-kit="seo">SEO & Deskripsi</button>
+            <button class="kit-tab" data-kit="captions">Caption Sosmed</button>
+            <button class="kit-tab" data-kit="script">Script Video 15s</button>
+            <button class="kit-tab" data-kit="veo">Veo / Grok Prompt</button>
+          </div>
+
+          <div id="kitContent" class="kit-content"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Settings Modal -->
+  <div id="settingsModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-backdrop" data-close="settingsModal"></div>
+    <div class="modal-card modal-sm">
+      <div class="modal-header">
+        <h2>⚙ Koneksi Google Apps Script</h2>
+        <button class="icon-close" data-close="settingsModal">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="helper-text">
+          Hubungkan dashboard Cloudflare Pages ini ke Google Sheet kamu. Data koneksi hanya disimpan secara lokal di browser-mu (<code>localStorage</code>).
+        </p>
+        <div class="field">
+          <label for="inputGasUrl">GAS Web App URL (<code>.../exec</code>)</label>
+          <input id="inputGasUrl" type="url" placeholder="https://script.google.com/macros/s/.../exec" />
+        </div>
+        <div class="field">
+          <label for="inputSecret">STUDIO_SECRET (harus sama dengan Script Properties)</label>
+          <input id="inputSecret" type="password" placeholder="Masukkan secret kamu" />
+        </div>
+        <div class="modal-footer-actions">
+          <button id="btnUseDemo" class="btn btn-ghost">Pakai Demo Mode</button>
+          <button id="btnSaveConfig" class="btn btn-primary">Simpan & Sync Live</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>

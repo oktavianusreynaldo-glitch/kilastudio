@@ -1,0 +1,69 @@
+{
+  "brand_name": "Kila Lifewear",
+  "product_focus": "Kaos Streetwear & Graphic Tee (Cotton Combed 24s & 30s, Sablon DTF)",
+  "recipient_email": "oktavianusreynaldo@gmail.com",
+  "schedule_wib": "07:00 WIB",
+  "ip_mode": "vintage_bootleg_tribute_with_risk_label",
+  "designs_per_day": 3,
+  "slots": [
+    {
+      "slot_id": 1,
+      "category": "Pop Culture / Gaming / Anime / Film",
+      "preferred_styles": [
+        "90s Vintage Bootleg Graphic Tee",
+        "Retro Japanese Streetwear Poster",
+        "Pixel & Arcade Nostalgia Print"
+      ]
+    },
+    {
+      "slot_id": 2,
+      "category": "Musik / Konser / Band / Event Hiburan",
+      "preferred_styles": [
+        "Distressed Vintage Tour Tee 90s",
+        "Grunge Concert Poster Collage",
+        "Acid-Wash Bootleg Band Tribute"
+      ]
+    },
+    {
+      "slot_id": 3,
+      "category": "Streetwear / Lifestyle / Olahraga / Meme Viral",
+      "preferred_styles": [
+        "Bold Typographic Streetwear Backprint",
+        "Retro Sportswear Heritage Crest",
+        "Minimalist Urban Illustration"
+      ]
+    }
+  ],
+  "trend_feeds": [
+    {
+      "name": "Google Trends Indonesia",
+      "url": "https://trends.google.com/trending/rss?geo=ID",
+      "region": "ID"
+    },
+    {
+      "name": "Google Trends Global (US)",
+      "url": "https://trends.google.com/trending/rss?geo=US",
+      "region": "US"
+    },
+    {
+      "name": "Google Trends Japan (Anime/Game/Streetwear)",
+      "url": "https://trends.google.com/trending/rss?geo=JP",
+      "region": "JP"
+    },
+    {
+      "name": "Google News ID - Konser & Musik",
+      "url": "https://news.google.com/rss/search?q=konser+OR+band+OR+festival+musik+Jakarta+OR+Indonesia&hl=id&gl=ID&ceid=ID:id",
+      "region": "ID"
+    },
+    {
+      "name": "Google News ID - Pop Culture, Anime & Gaming",
+      "url": "https://news.google.com/rss/search?q=pokemon+OR+anime+OR+game+viral+OR+film+trending+Indonesia&hl=id&gl=ID&ceid=ID:id",
+      "region": "ID"
+    },
+    {
+      "name": "Google News ID - Streetwear & Olahraga Viral",
+      "url": "https://news.google.com/rss/search?q=streetwear+OR+timnas+OR+F1+OR+viral+TikTok+Indonesia&hl=id&gl=ID&ceid=ID:id",
+      "region": "ID"
+    }
+  ]
+}

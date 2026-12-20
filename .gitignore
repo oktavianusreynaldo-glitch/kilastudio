@@ -1,0 +1,15 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+
+# Generated local runs
+output/
+*.mp4
+*.wav
+
+# OS
+.DS_Store
+Thumbs.db
